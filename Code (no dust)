@@ -1,0 +1,76 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <DHT.h>
+
+// --- Pin & Sensor Definitions ---
+#define DHTPIN 4          // Connect DHT11 Data pin to GPIO 4
+#define DHTTYPE DHT11     // Define sensor type as DHT11
+
+// --- LCD Initialization ---
+// Common I2C addresses are 0x27 or 0x3F. 
+// Change 16, 2 to 20, 4 if using a 20x4 LCD.
+LiquidCrystal_I2C lcd(0x27, 16, 2);  
+DHT dht(DHTPIN, DHTTYPE);
+
+// Custom degree symbol (°) for the LCD
+byte degreeSymbol[8] = {
+  0b00110,
+  0b01001,
+  0b01001,
+  0b00110,
+  0b00000,
+  0b00000,
+  0b00000,
+  0b00000
+};
+
+void setup() {
+  Serial.begin(115200);
+  
+  // Initialize DHT11 sensor
+  dht.begin();
+  
+  // Initialize I2C LCD (Default ESP32 I2C pins: SDA = GPIO 21, SCL = GPIO 22)
+  lcd.init();
+  lcd.backlight();
+  
+  // Register the custom degree symbol at index 0
+  lcd.createChar(0, degreeSymbol);
+  
+  lcd.setCursor(0, 0);
+  lcd.print("Initializing...");
+  delay(2000);
+  lcd.clear();
+}
+
+void loop() {
+  // DHT11 requires a 2-second delay between readings
+  delay(2000);
+
+  // Read humidity and temperature (Celsius) as integers to fit cleanly on a 16x2 LCD
+  int humidity = dht.readHumidity();
+  int temp = dht.readTemperature(); 
+
+  // Check if any reads failed and exit early to try again
+  if (isnan(humidity) || isnan(temp)) {
+    Serial.println("Failed to read from DHT sensor!");
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("Sensor Error!");
+    return;
+  }
+
+  // Format output for the 16x2 LCD (26 characters total, split across two rows)
+  // Row 0: "Temp: X°"
+  lcd.setCursor(0, 0);
+  lcd.print("Temp: ");
+  lcd.print(temp);
+  lcd.write(0);       // Prints the custom degree symbol (°)
+  lcd.print("C   ");  // Trailing spaces clear leftover digits if numbers shrink
+
+  // Row 1: "Humidity: Y%RH"
+  lcd.setCursor(0, 1);
+  lcd.print("Humidity: ");
+  lcd.print(humidity);
+  lcd.print("%RH  ");
+}
